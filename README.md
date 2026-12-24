@@ -20,7 +20,10 @@ Mostra em 3D as caixas de drop do jogo. Baixe a pasta, extraia e abra o `index.h
 
 ## Conferir a centralização
 
-Clique em **Mostrar centro**: aparece um X no centro exato de cada face. Clique numa face para vê-la de frente.
+Clique numa face para vê-la de frente e use os botões:
+
+- **Cruz**: duas linhas que se cruzam no centro exato da face.
+- **Grade**: divide a face em 8 × 8 partes iguais.
 
 ## Levar a textura para o jogo
 

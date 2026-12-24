@@ -11,21 +11,26 @@
   #stage { flex: 1; min-height: 0; position: relative; overflow: hidden; perspective: 1100px; touch-action: none; user-select: none; cursor: grab; }
   #stage:active { cursor: grabbing; }
   #cube { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
-  .face { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; }
+  .face { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; pointer-events: none; }
+  .skin { position: absolute; inset: 0; pointer-events: auto; }
 
-  /* O X fica no centro exato da face. */
-  .mark { display: none; position: absolute; left: 50%; top: 50%; width: 22%; height: 22%; transform: translate(-50%, -50%); overflow: visible; pointer-events: none; }
-  .centers .mark { display: block; }
-  .mark path { stroke: #fff; stroke-width: 10; }
-  .mark path + path { stroke: #e6007e; stroke-width: 5; }
+  /* A cruz e a grade se cruzam no centro exato da face; de frente, a cruz passa da borda. */
+  .guide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+  .front .cross { overflow: visible; }
+  .show-cross .cross, .show-grid .grid { display: block; }
+  .cross path { stroke: #fff; stroke-width: 3.4; }
+  .cross path + path { stroke: #e6007e; stroke-width: 1.7; }
+  .grid path { stroke: #000; stroke-width: 1.5; opacity: .45; }
+  .grid path + path { stroke: #fff; stroke-width: .7; opacity: .9; }
 
   #hint { margin: 0; padding: 0 16px 12px; text-align: center; color: #4a5359; }
-  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 14px; background: #fff; }
+  nav, .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  nav { padding: 14px; background: #fff; }
   button { font: inherit; min-height: 40px; padding: 0 14px; border: 1px solid #aeb6bb; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
   button:hover { border-color: #1d2226; }
   button:focus-visible { outline: 3px solid #e6007e; outline-offset: 2px; }
   button[aria-pressed="true"] { background: #1d2226; border-color: #1d2226; color: #fff; }
-  #centers[aria-pressed="true"] { background: #c4006b; border-color: #c4006b; }
+  #cross[aria-pressed="true"], #grid[aria-pressed="true"] { background: #c4006b; border-color: #c4006b; }
 </style>
 </head>
 <body>
@@ -49,7 +54,7 @@ const BOXES = [
 
 // Os dois modelos do jogo (object.3ds), centrados na origem e com Z para cima. Cada linha é uma face plana, com
 // vértices [x, y, z, u, v]: u e v vão de 0 a 1 na imagem, a partir do canto de cima à esquerda.
-// As 6 primeiras linhas de cada modelo são as faces grandes, as que levam o X.
+// As 6 primeiras linhas de cada modelo são as faces grandes, as que levam a cruz e a grade.
 const MODELS = {
   crate: [
     [[75,-75,-75,0.25,0.75], [-75,-75,-75,0.5,0.75], [-75,75,-75,0.5,0.5], [75,75,-75,0.25,0.5]],
@@ -94,8 +99,14 @@ const $ = (id) => document.getElementById(id);
 const [stage, cube, hint, nav] = [$('stage'), $('cube'), $('hint'), document.querySelector('nav')];
 
 // A aba guarda a vista, para o F5 voltar na mesma caixa e no mesmo ângulo.
-const view = sessionStorage.view ? JSON.parse(sessionStorage.view) : { box: 0, centers: false, rx: -25, ry: -35, zoom: 1 };
+const view = { box: 0, cross: true, grid: false, rx: -25, ry: -35, zoom: 1, ...JSON.parse(sessionStorage.view ?? '{}') };
 addEventListener('pagehide', () => { sessionStorage.view = JSON.stringify(view); });
+
+/** Desenha as mesmas linhas duas vezes, a de baixo mais grossa, para aparecer em qualquer cor de caixa. */
+const guide = (name, d) => `<svg class="guide ${name}" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg>`;
+const GUIDES =
+  guide('grid', [...Array(9).keys()].map((i) => `M${i * 12.5} 0V100M0 ${i * 12.5}H100`).join('')) +
+  guide('cross', 'M50 -25V125M-25 50H125');
 
 const toCss = ([x, y, z]) => [x, -z, -y]; // jogo: Z para cima; CSS: Y para baixo
 
@@ -130,14 +141,16 @@ function buildFace(vertices, index, image) {
   Object.assign(face.style, {
     width: `${(Math.max(...us) - u0) * SHEET}px`,
     height: `${(Math.max(...vs) - v0) * SHEET}px`,
-    background: `url("${image}") ${-u0 * SHEET}px ${-v0 * SHEET}px / ${SHEET}px ${SHEET}px`,
-    clipPath: `polygon(${outline.map(([u, v]) => `${(u - u0) * SHEET}px ${(v - v0) * SHEET}px`)})`,
     transform: `matrix3d(${[...U.map((n) => n / SHEET), 0, ...V.map((n) => n / SHEET), 0, ...normal, 0, ...origin, 1].map((n) => n.toFixed(8))})`,
   });
-  if (face.normal) {
-    const x = 'M0 0L100 100M100 0L0 100';
-    face.innerHTML = `<svg class="mark" viewBox="0 0 100 100" aria-hidden="true"><path d="${x}"/><path d="${x}"/></svg>`;
-  }
+  const skin = document.createElement('div');
+  skin.className = 'skin';
+  Object.assign(skin.style, {
+    background: `url("${image}") ${-u0 * SHEET}px ${-v0 * SHEET}px / ${SHEET}px ${SHEET}px`,
+    clipPath: `polygon(${outline.map(([u, v]) => `${(u - u0) * SHEET}px ${(v - v0) * SHEET}px`)})`,
+  });
+  if (face.normal) face.innerHTML = GUIDES;
+  face.prepend(skin);
   return face;
 }
 
@@ -159,8 +172,10 @@ function showBox() {
 function draw() {
   const size = Math.min(stage.clientWidth, stage.clientHeight) / 300;
   cube.style.transform = `scale3d(${Array(3).fill(size * view.zoom)}) rotateX(${view.rx}deg) rotateY(${view.ry}deg)`;
-  stage.classList.toggle('centers', view.centers);
-  for (const button of nav.children) button.setAttribute('aria-pressed', button.id ? view.centers : +button.value === view.box);
+  stage.classList.toggle('show-cross', view.cross);
+  stage.classList.toggle('show-grid', view.grid);
+  stage.classList.toggle('front', [view.rx, view.ry].every((angle) => Math.abs(angle / 90 - Math.round(angle / 90)) < 0.1));
+  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', button.id ? view[button.id] : +button.value === view.box);
 }
 
 /** Gira até a face ficar de frente, pelo caminho mais curto. */
@@ -173,9 +188,9 @@ function faceFront([x, y, z]) {
   draw();
 }
 
-nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<button id="centers">Mostrar centro</button>';
+nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<span class="tools"><button id="cross">Cruz</button><button id="grid">Grade</button></span>';
 nav.onclick = ({ target }) => {
-  if (target.id) view.centers = !view.centers;
+  if (target.id) view[target.id] = !view[target.id];
   else if (target.value) { view.box = +target.value; showBox(); }
   draw();
 };
