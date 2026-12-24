@@ -1,30 +1,30 @@
-# Visualizador de caixas
+# Box Viewer
 
-Mostra em 3D as caixas de drop do jogo. Baixe o `letanki-boxes.zip` na [última release](https://github.com/DaniloPalmeira/letanki-boxes/releases/latest), extraia e abra o `index.html` no navegador. Não precisa instalar nada nem de internet.
+Shows the game's drop boxes in 3D. Download `letanki-boxes.zip` from the [latest release](https://github.com/DaniloPalmeira/letanki-boxes/releases/latest), extract it and open `index.html` in your browser. Nothing to install, no internet needed.
 
-## Trocar a textura
+## Change a texture
 
-1. Edite o PNG da caixa na pasta `caixas/`, mantendo o nome do arquivo.
-2. Salve e aperte F5 na página.
+1. Edit the box's PNG in the `boxes/` folder, keeping the file name.
+2. Save it and press F5 on the page.
 
-| Caixa | Arquivo |
+| Box | File |
 | --- | --- |
-| Reparo | `caixas/reparo.png` |
-| Blindagem | `caixas/blindagem.png` |
-| Destruição | `caixas/destruicao.png` |
-| Nitro | `caixas/nitro.png` |
-| Cristais | `caixas/cristais.png` |
-| Dourada | `caixas/dourada.png` |
-| Container | `caixas/container.png` |
-| Container exótico | `caixas/container-exotico.png` |
+| Repair | `boxes/repair.png` |
+| Armor | `boxes/armor.png` |
+| Damage | `boxes/damage.png` |
+| Nitro | `boxes/nitro.png` |
+| Crystals | `boxes/crystals.png` |
+| Gold | `boxes/gold.png` |
+| Container | `boxes/container.png` |
+| Exotic Container | `boxes/exotic-container.png` |
 
-## Conferir a centralização
+## Check the centering
 
-Clique numa face para vê-la de frente e use os botões:
+Click a face to see it straight on, then use the buttons:
 
-- **Cruz**: duas linhas que se cruzam no centro exato da face.
-- **Grade**: divide a face em 8 × 8 partes iguais.
+- **Cross**: two lines that meet at the exact center of the face.
+- **Grid**: splits the face into 8 × 8 equal parts.
 
-## Levar a textura para o jogo
+## Use the texture in the game
 
-No jogo a textura é JPG. Exporte o PNG como `box.jpg`.
+The game uses JPG textures. Export the PNG as `box.jpg`.

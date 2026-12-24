@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Visualizador de caixas</title>
+<title>Box Viewer</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; height: 100dvh; display: flex; flex-direction: column; background: #d5d9dc; color: #1d2226; font: 15px/1.3 system-ui, sans-serif; }
@@ -14,7 +14,7 @@
   .face { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; pointer-events: none; }
   .skin { position: absolute; inset: 0; pointer-events: auto; }
 
-  /* A cruz e a grade se cruzam no centro exato da face. --line vale 1 px de tela em qualquer zoom. */
+  /* The cross and the grid meet at the exact center of the face. --line is 1 screen px at any zoom. */
   .guide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
   .show-cross .cross, .show-grid .grid { display: block; }
   .guide path { stroke: currentColor; stroke-width: calc(var(--line) * 1.5px); }
@@ -33,25 +33,25 @@
 <body>
 <main id="stage"><div id="cube"></div></main>
 <p id="hint" role="status"></p>
-<nav aria-label="Caixas"></nav>
+<nav aria-label="Boxes"></nav>
 
 <script>
-// Para trocar uma textura, edite o PNG em caixas/ e aperte F5.
+// To change a texture, edit its PNG in boxes/ and press F5.
 const BOXES = [
-  // arquivo em caixas/, nome no botão, modelo, cor da cruz e da grade
-  ['reparo', 'Reparo', 'crate', '#ff1f8f'],
-  ['blindagem', 'Blindagem', 'crate', '#ff1f8f'],
-  ['destruicao', 'Destruição', 'crate', '#00f0ff'],
+  // file in boxes/, button label, model, color of the cross and grid
+  ['repair', 'Repair', 'crate', '#ff1f8f'],
+  ['armor', 'Armor', 'crate', '#ff1f8f'],
+  ['damage', 'Damage', 'crate', '#00f0ff'],
   ['nitro', 'Nitro', 'crate', '#ff1f8f'],
-  ['cristais', 'Cristais', 'crate', '#ff1f8f'],
-  ['dourada', 'Dourada', 'beveled', '#ff1f8f'],
+  ['crystals', 'Crystals', 'crate', '#ff1f8f'],
+  ['gold', 'Gold', 'beveled', '#ff1f8f'],
   ['container', 'Container', 'beveled', '#ff1f8f'],
-  ['container-exotico', 'Container exótico', 'beveled', '#ff1f8f'],
+  ['exotic-container', 'Exotic Container', 'beveled', '#ff1f8f'],
 ];
 
-// Os dois modelos do jogo (object.3ds), centrados na origem e com Z para cima. Cada linha é uma face plana, com
-// vértices [x, y, z, u, v]: u e v vão de 0 a 1 na imagem, a partir do canto de cima à esquerda.
-// As 6 primeiras linhas de cada modelo são as faces grandes, as que levam a cruz e a grade.
+// The two game models (object.3ds), centered on the origin, Z up. Each line is one flat face, with vertices
+// [x, y, z, u, v]: u and v go from 0 to 1 across the image, starting at its top left corner.
+// The first 6 lines of each model are the main faces, the ones that get the cross and the grid.
 const MODELS = {
   crate: [
     [[75,-75,-75,0.25,0.75], [-75,-75,-75,0.5,0.75], [-75,75,-75,0.5,0.5], [75,75,-75,0.25,0.5]],
@@ -88,19 +88,20 @@ const MODELS = {
     [[60.45,-60.45,76.66,0.5,0.0422], [-60.45,-60.45,76.66,0.5,0.2519], [-60.45,-76.66,60.45,0.5398,0.2519], [60.45,-76.66,60.45,0.5398,0.0422]],
     [[-60.45,76.66,-60.45,0.2504,0.5413], [60.45,76.66,-60.45,0.2504,0.751], [60.45,60.45,-76.66,0.2902,0.751], [-60.45,60.45,-76.66,0.2902,0.5413]],
     [[-60.45,60.45,76.66,0.2902,0.2519], [60.45,60.45,76.66,0.2902,0.0422], [60.45,76.66,60.45,0.2504,0.0422], [-60.45,76.66,60.45,0.2504,0.2519]],
-  ],};
+  ],
+};
 
-const HINT = 'Arraste para girar, role para aproximar, clique numa face para vê-la de frente.';
-const SHEET = 1024; // tamanho em px da imagem inteira dentro das faces
+const HINT = 'Drag to rotate, scroll to zoom, click a face to see it straight on.';
+const SHEET = 1024; // size in px of the whole image inside the faces
 const $ = (id) => document.getElementById(id);
 const [stage, cube, hint, nav] = [$('stage'), $('cube'), $('hint'), document.querySelector('nav')];
 
-// A aba guarda a vista, para o F5 voltar na mesma caixa e no mesmo ângulo.
+// The tab remembers the view, so F5 comes back to the same box and angle.
 const view = { box: 0, cross: true, grid: false, rx: -25, ry: -35, zoom: 1, ...JSON.parse(sessionStorage.view ?? '{}') };
 addEventListener('pagehide', () => { sessionStorage.view = JSON.stringify(view); });
 
 const guide = (name, w, h, d) => `<svg class="guide ${name}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}"/></svg>`;
-/** Face grande: grade de 8 x 8 e cruz. Chanfro entre duas faces: só o pedaço da cruz que passa por ele. */
+/** Main face: 8 x 8 grid and cross. Bevel between two faces: only the piece of the cross that runs over it. */
 function guides(w, h, isMain) {
   const [vertical, horizontal] = [`M${w / 2} 0V${h}`, `M0 ${h / 2}H${w}`];
   if (!isMain) return guide('cross', w, h, w > h ? vertical : horizontal);
@@ -108,7 +109,7 @@ function guides(w, h, isMain) {
   return guide('grid', w, h, grid) + guide('cross', w, h, vertical + horizontal);
 }
 
-const toCss = ([x, y, z]) => [x, -z, -y]; // jogo: Z para cima; CSS: Y para baixo
+const toCss = ([x, y, z]) => [x, -z, -y]; // game: Z up; CSS: Y down
 
 function buildFace(vertices, index, image) {
   const [a, b, c] = vertices;
@@ -117,14 +118,14 @@ function buildFace(vertices, index, image) {
   const det = du1 * dv2 - dv1 * du2;
   const e1 = points[1].map((p, i) => p - points[0][i]);
   const e2 = points[2].map((p, i) => p - points[0][i]);
-  // Quanto se anda no espaço por unidade de u e de v: é isso que cola a imagem na face.
+  // How far we move in space per unit of u and of v: this is what pins the image to the face.
   const U = e1.map((p, i) => (dv2 * p - dv1 * e2[i]) / det);
   const V = e1.map((p, i) => (du1 * e2[i] - du2 * p) / det);
   const N = [U[1] * V[2] - U[2] * V[1], U[2] * V[0] - U[0] * V[2], U[0] * V[1] - U[1] * V[0]];
   const length = Math.hypot(...N);
   const normal = N.map((n) => n / length);
 
-  // Cada face passa 1 px da borda, senão aparece uma linha fina entre as vizinhas. O centro não muda.
+  // Each face grows 1 px past its edge, or a thin gap shows between neighbors. The center stays the same.
   const middle = [3, 4].map((k) => vertices.reduce((sum, p) => sum + p[k], 0) / vertices.length);
   const outline = vertices.map((p) => {
     const [du, dv] = [p[3] - middle[0], p[4] - middle[1]];
@@ -159,28 +160,28 @@ function showBox() {
   const [file, , model, color] = BOXES[view.box];
   const image = new Image();
   image.onload = () => {
-    if (BOXES[view.box][0] !== file) return; // já trocaram de caixa
+    if (BOXES[view.box][0] !== file) return; // another box was picked meanwhile
     cube.replaceChildren(...MODELS[model].map((vertices, i) => buildFace(vertices, i, image.src)));
     cube.style.color = color;
     hint.textContent = HINT;
   };
   image.onerror = () => {
     cube.replaceChildren();
-    hint.textContent = `Não consegui abrir caixas/${file}.png. Se você abriu a página de dentro do zip, extraia a pasta antes.`;
+    hint.textContent = `Could not open boxes/${file}.png. If you opened this page from inside the zip, extract the folder first.`;
   };
-  image.src = `caixas/${file}.png?${Date.now()}`; // o número evita a imagem antiga guardada pelo navegador
+  image.src = `boxes/${file}.png?${Date.now()}`; // the number avoids an old image cached by the browser
 }
 
 function draw() {
   const size = Math.min(stage.clientWidth, stage.clientHeight) / 300;
-  cube.style.setProperty('--line', SHEET / 600 / (size * view.zoom)); // 600: tamanho da imagem inteira no modelo
+  cube.style.setProperty('--line', SHEET / 600 / (size * view.zoom)); // 600: size of the whole image in model units
   cube.style.transform = `scale3d(${Array(3).fill(size * view.zoom)}) rotateX(${view.rx}deg) rotateY(${view.ry}deg)`;
   stage.classList.toggle('show-cross', view.cross);
   stage.classList.toggle('show-grid', view.grid);
   for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', button.id ? view[button.id] : +button.value === view.box);
 }
 
-/** Gira até a face ficar de frente, pelo caminho mais curto. */
+/** Turns the face to the front, the shortest way around. */
 function faceFront([x, y, z]) {
   const side = Math.abs(y) < 0.5;
   const target = side ? (-Math.atan2(x, z) * 180) / Math.PI : Math.round(view.ry / 90) * 90;
@@ -190,7 +191,7 @@ function faceFront([x, y, z]) {
   draw();
 }
 
-nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<span class="tools"><button id="cross">Cruz</button><button id="grid">Grade</button></span>';
+nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<span class="tools"><button id="cross">Cross</button><button id="grid">Grid</button></span>';
 nav.onclick = ({ target }) => {
   if (target.id) view[target.id] = !view[target.id];
   else if (target.value) { view.box = +target.value; showBox(); }
