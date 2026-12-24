@@ -1,6 +1,6 @@
 # Visualizador de caixas
 
-Mostra em 3D as caixas de drop do jogo. Baixe a pasta, extraia e abra o `index.html` no navegador. Não precisa instalar nada nem de internet.
+Mostra em 3D as caixas de drop do jogo. Baixe o `letanki-boxes.zip` na [última release](https://github.com/DaniloPalmeira/letanki-boxes/releases/latest), extraia e abra o `index.html` no navegador. Não precisa instalar nada nem de internet.
 
 ## Trocar a textura
 

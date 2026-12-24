@@ -166,7 +166,7 @@ function showBox() {
   };
   image.onerror = () => {
     cube.replaceChildren();
-    hint.textContent = `Não consegui abrir caixas/${file}.png. Confira se o arquivo existe e é um PNG.`;
+    hint.textContent = `Não consegui abrir caixas/${file}.png. Se você abriu a página de dentro do zip, extraia a pasta antes.`;
   };
   image.src = `caixas/${file}.png?${Date.now()}`; // o número evita a imagem antiga guardada pelo navegador
 }
