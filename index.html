@@ -34,9 +34,10 @@
 <main id="stage"><div id="cube"></div></main>
 <p id="hint" role="status"></p>
 <nav aria-label="Boxes"></nav>
+<input id="picker" type="file" accept="image/*" hidden>
 
 <script>
-// To change a texture, edit its PNG in boxes/ and press F5.
+// To change a texture for good, edit its PNG in boxes/ and press F5.
 const BOXES = [
   // file in boxes/, button label, model, color of the cross and grid
   ['repair', 'Repair', 'crate', '#ff1f8f'],
@@ -91,7 +92,7 @@ const MODELS = {
   ],
 };
 
-const HINT = 'Drag to rotate, scroll to zoom, click a face to see it straight on.';
+const HINT = 'Drag to rotate, scroll to zoom, click a face to see it straight on. Paste an image to try it on this box.';
 const SHEET = 1024; // size in px of the whole image inside the faces
 const $ = (id) => document.getElementById(id);
 const [stage, cube, hint, nav] = [$('stage'), $('cube'), $('hint'), document.querySelector('nav')];
@@ -156,6 +157,18 @@ function buildFace(vertices, index, image) {
   return face;
 }
 
+// Images picked or pasted, by box. They never touch the files in boxes/ and last until the page reloads.
+const custom = {};
+
+function useImage(blob) {
+  const [file] = BOXES[view.box];
+  const url = URL.createObjectURL(blob);
+  const image = new Image();
+  image.onload = () => { custom[file] = url; showBox(); draw(); };
+  image.onerror = () => { hint.textContent = 'Could not read this image. Try a PNG or JPG.'; };
+  image.src = url;
+}
+
 function showBox() {
   const [file, , model, color] = BOXES[view.box];
   const image = new Image();
@@ -169,7 +182,7 @@ function showBox() {
     cube.replaceChildren();
     hint.textContent = `Could not open boxes/${file}.png. If you opened this page from inside the zip, extract the folder first.`;
   };
-  image.src = `boxes/${file}.png?${Date.now()}`; // the number avoids an old image cached by the browser
+  image.src = custom[file] ?? `boxes/${file}.png?${Date.now()}`; // the number avoids an old image cached by the browser
 }
 
 function draw() {
@@ -178,7 +191,11 @@ function draw() {
   cube.style.transform = `scale3d(${Array(3).fill(size * view.zoom)}) rotateX(${view.rx}deg) rotateY(${view.ry}deg)`;
   stage.classList.toggle('show-cross', view.cross);
   stage.classList.toggle('show-grid', view.grid);
-  for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', button.id ? view[button.id] : +button.value === view.box);
+  for (const button of nav.querySelectorAll('button')) {
+    if (button.value) button.setAttribute('aria-pressed', +button.value === view.box);
+    else if (button.id in view) button.setAttribute('aria-pressed', view[button.id]);
+  }
+  $('original').hidden = !custom[BOXES[view.box][0]];
 }
 
 /** Turns the face to the front, the shortest way around. */
@@ -191,12 +208,24 @@ function faceFront([x, y, z]) {
   draw();
 }
 
-nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<span class="tools"><button id="cross">Cross</button><button id="grid">Grid</button></span>';
+nav.innerHTML = BOXES.map(([, name], i) => `<button value="${i}">${name}</button>`).join('') + '<span class="tools"><button id="cross">Cross</button><button id="grid">Grid</button></span><span class="tools"><button id="change">Change image</button><button id="original">Original image</button></span>';
 nav.onclick = ({ target }) => {
-  if (target.id) view[target.id] = !view[target.id];
+  if (target.id === 'change') $('picker').click();
+  else if (target.id === 'original') { delete custom[BOXES[view.box][0]]; showBox(); }
+  else if (target.id) view[target.id] = !view[target.id];
   else if (target.value) { view.box = +target.value; showBox(); }
   draw();
 };
+
+$('picker').onchange = ({ target }) => {
+  if (target.files[0]) useImage(target.files[0]);
+  target.value = ''; // so picking the same file again, after editing it, works
+};
+addEventListener('paste', (e) => {
+  const image = [...e.clipboardData.files].find((file) => file.type.startsWith('image/'));
+  if (image) useImage(image);
+  else hint.textContent = 'There is no image to paste. Copy an image first.';
+});
 
 let drag = null;
 stage.onpointerdown = (e) => {
