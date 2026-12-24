@@ -14,14 +14,11 @@
   .face { position: absolute; left: 0; top: 0; transform-origin: 0 0; backface-visibility: hidden; pointer-events: none; }
   .skin { position: absolute; inset: 0; pointer-events: auto; }
 
-  /* A cruz e a grade se cruzam no centro exato da face; de frente, a cruz passa da borda. */
+  /* A cruz e a grade se cruzam no centro exato da face. --line vale 1 px de tela em qualquer zoom. */
   .guide { display: none; position: absolute; inset: 0; width: 100%; height: 100%; }
-  .front .cross { overflow: visible; }
   .show-cross .cross, .show-grid .grid { display: block; }
-  .cross path { stroke: #fff; stroke-width: 3.4; }
-  .cross path + path { stroke: #e6007e; stroke-width: 1.7; }
-  .grid path { stroke: #000; stroke-width: 1.5; opacity: .45; }
-  .grid path + path { stroke: #fff; stroke-width: .7; opacity: .9; }
+  .guide path { stroke: currentColor; stroke-width: calc(var(--line) * 1.5px); }
+  .grid path { stroke-width: calc(var(--line) * 1px); opacity: .6; }
 
   #hint { margin: 0; padding: 0 16px 12px; text-align: center; color: #4a5359; }
   nav, .tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -41,15 +38,15 @@
 <script>
 // Para trocar uma textura, edite o PNG em caixas/ e aperte F5.
 const BOXES = [
-  // arquivo em caixas/, nome no botão, modelo
-  ['reparo', 'Reparo', 'crate'],
-  ['blindagem', 'Blindagem', 'crate'],
-  ['destruicao', 'Destruição', 'crate'],
-  ['nitro', 'Nitro', 'crate'],
-  ['cristais', 'Cristais', 'crate'],
-  ['dourada', 'Dourada', 'beveled'],
-  ['container', 'Container', 'beveled'],
-  ['container-exotico', 'Container exótico', 'beveled'],
+  // arquivo em caixas/, nome no botão, modelo, cor da cruz e da grade
+  ['reparo', 'Reparo', 'crate', '#ff1f8f'],
+  ['blindagem', 'Blindagem', 'crate', '#ff1f8f'],
+  ['destruicao', 'Destruição', 'crate', '#00f0ff'],
+  ['nitro', 'Nitro', 'crate', '#ff1f8f'],
+  ['cristais', 'Cristais', 'crate', '#ff1f8f'],
+  ['dourada', 'Dourada', 'beveled', '#ff1f8f'],
+  ['container', 'Container', 'beveled', '#ff1f8f'],
+  ['container-exotico', 'Container exótico', 'beveled', '#ff1f8f'],
 ];
 
 // Os dois modelos do jogo (object.3ds), centrados na origem e com Z para cima. Cada linha é uma face plana, com
@@ -102,11 +99,14 @@ const [stage, cube, hint, nav] = [$('stage'), $('cube'), $('hint'), document.que
 const view = { box: 0, cross: true, grid: false, rx: -25, ry: -35, zoom: 1, ...JSON.parse(sessionStorage.view ?? '{}') };
 addEventListener('pagehide', () => { sessionStorage.view = JSON.stringify(view); });
 
-/** Desenha as mesmas linhas duas vezes, a de baixo mais grossa, para aparecer em qualquer cor de caixa. */
-const guide = (name, d) => `<svg class="guide ${name}" viewBox="0 0 100 100" aria-hidden="true"><path d="${d}"/><path d="${d}"/></svg>`;
-const GUIDES =
-  guide('grid', [...Array(9).keys()].map((i) => `M${i * 12.5} 0V100M0 ${i * 12.5}H100`).join('')) +
-  guide('cross', 'M50 -25V125M-25 50H125');
+const guide = (name, w, h, d) => `<svg class="guide ${name}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}"/></svg>`;
+/** Face grande: grade de 8 x 8 e cruz. Chanfro entre duas faces: só o pedaço da cruz que passa por ele. */
+function guides(w, h, isMain) {
+  const [vertical, horizontal] = [`M${w / 2} 0V${h}`, `M0 ${h / 2}H${w}`];
+  if (!isMain) return guide('cross', w, h, w > h ? vertical : horizontal);
+  const grid = [1, 2, 3, 4, 5, 6, 7].map((i) => `M${(w * i) / 8} 0V${h}M0 ${(h * i) / 8}H${w}`).join('');
+  return guide('grid', w, h, grid) + guide('cross', w, h, vertical + horizontal);
+}
 
 const toCss = ([x, y, z]) => [x, -z, -y]; // jogo: Z para cima; CSS: Y para baixo
 
@@ -135,12 +135,13 @@ function buildFace(vertices, index, image) {
   const [u0, v0] = [Math.min(...us), Math.min(...vs)];
   const origin = points[0].map((p, i) => p + (u0 - a[3]) * U[i] + (v0 - a[4]) * V[i]);
 
+  const [width, height] = [(Math.max(...us) - u0) * SHEET, (Math.max(...vs) - v0) * SHEET];
   const face = document.createElement('div');
   face.className = 'face';
   face.normal = index < 6 ? normal : null;
   Object.assign(face.style, {
-    width: `${(Math.max(...us) - u0) * SHEET}px`,
-    height: `${(Math.max(...vs) - v0) * SHEET}px`,
+    width: `${width}px`,
+    height: `${height}px`,
     transform: `matrix3d(${[...U.map((n) => n / SHEET), 0, ...V.map((n) => n / SHEET), 0, ...normal, 0, ...origin, 1].map((n) => n.toFixed(8))})`,
   });
   const skin = document.createElement('div');
@@ -149,17 +150,18 @@ function buildFace(vertices, index, image) {
     background: `url("${image}") ${-u0 * SHEET}px ${-v0 * SHEET}px / ${SHEET}px ${SHEET}px`,
     clipPath: `polygon(${outline.map(([u, v]) => `${(u - u0) * SHEET}px ${(v - v0) * SHEET}px`)})`,
   });
-  if (face.normal) face.innerHTML = GUIDES;
+  if (vertices.length === 4) face.innerHTML = guides(width, height, index < 6);
   face.prepend(skin);
   return face;
 }
 
 function showBox() {
-  const [file, , model] = BOXES[view.box];
+  const [file, , model, color] = BOXES[view.box];
   const image = new Image();
   image.onload = () => {
     if (BOXES[view.box][0] !== file) return; // já trocaram de caixa
     cube.replaceChildren(...MODELS[model].map((vertices, i) => buildFace(vertices, i, image.src)));
+    cube.style.color = color;
     hint.textContent = HINT;
   };
   image.onerror = () => {
@@ -171,10 +173,10 @@ function showBox() {
 
 function draw() {
   const size = Math.min(stage.clientWidth, stage.clientHeight) / 300;
+  cube.style.setProperty('--line', SHEET / 600 / (size * view.zoom)); // 600: tamanho da imagem inteira no modelo
   cube.style.transform = `scale3d(${Array(3).fill(size * view.zoom)}) rotateX(${view.rx}deg) rotateY(${view.ry}deg)`;
   stage.classList.toggle('show-cross', view.cross);
   stage.classList.toggle('show-grid', view.grid);
-  stage.classList.toggle('front', [view.rx, view.ry].every((angle) => Math.abs(angle / 90 - Math.round(angle / 90)) < 0.1));
   for (const button of nav.querySelectorAll('button')) button.setAttribute('aria-pressed', button.id ? view[button.id] : +button.value === view.box);
 }
 
